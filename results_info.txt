@@ -1,0 +1,80 @@
+step 1:
+exact dates: 01/01/2025-12/31/2025
+log returns to cancel the effects of rising over time consistently
+standardized since values are in price, subtract mean divide by std dev
+Correlation matrix is C = X.T @ X / T
+
+For the S&P 500, we dropped any stock missing 5% or more days of data, and also dropped individual days with gaps between
+Dataset 1: TxN, 2764 days x 10 stocks, our top 10 selectrion
+dataset 2: TxN, 2638 days x 460 stocks, missing days and stocks are due to missing data, cleanest just to drop it
+
+Correlations from C matrix in the top 10:
+BRK-B/JPM had 0.74
+NVDA/AVGO had 0.61
+Tesla is the least correlated with everything else
+They all had positive correlations, ranging 0.27-0.74
+
+Step 2:
+SVD in code is in the form of X = U Sigma VT, lambda i = (sigma i)^2/T
+the rows of VT are the principal directions
+ran a check on the SVD eigenvalues and they were basically identical to eigenvalues of C, which is right, small rounding error because of the way the code works
+
+Variance:
+Our most important eigenvalue was PC1 = 5.36, which means it explains 53.6% of Variance we divide by 10 because 10 stocks
+PC2 = 1.12
+PC3 = 0.77
+values for 4-10 were all between 0.024 and 0.063
+
+Fot this part, its important to specify we did not set up these in the code, were reading the results and interpreting the groupings of the stocks based on sign of the vector components
+PC1 is our market factor, all 10 stocks have similar positive weights
+PC2 compares tech to finanacial stocks, BRK-B and JPM have large weights, and tech stocks have the opposite sign
+PC3 is hardware vs internet, TSLA, AVGO, NVDA vs META, GOOGL, AMZN
+
+relation to figures:
+correlation heatmap: theyre all red showing all positive, the diagonal is 1 because stocks correlate perfectly to themselves
+varaince explained graph: shows how the first few factors explain a lot of variance, but adding more raises the cumulative explanation
+loadings figure: we choose to make all the PC1 components positive for simplicity, we have to make some of the PC2 negative though, because they are eigenvectors and must be perpindicular
+PC1 vs market, we multiply each stocks standardized return by its weight in PC1, the overlap shows how similar they are
+*note that the graph is flat because were standardizing it, obviously the real market moves up in that time
+
+step 3:
+Halko etc algorithm
+omega is our random gaussian n x (k+p) matrix
+y = (a)(omega)
+Q is an orthonormal basis of Y, found from QR factorization
+power iterations, done q times Y = (AA^T)^q * A * omega
+B = QT * A this is our smaller matrix we do SVD on, B = U_B Sigma VT
+U = Q * U_B, U_B vectors are k+p dimensional
+
+we then keep the top k largest singular values and their vectors
+we then calculate accuracy for different k values using the frobenious norm and error, to compare how accurate we are with different q values at differnt k values compared to the true slow SVD
+Relative error ||X - X_k|| / ||X||
+   k   optimal       q=0       q=1       q=2
+   1    0.7976    0.8231    0.7976    0.7976
+   2    0.7630    0.7956    0.7631    0.7630
+   5    0.7148    0.7829    0.7162    0.7149
+  10    0.6771    0.7468    0.6803    0.6775
+  20    0.6363    0.7268    0.6465    0.6383
+  50    0.5642    0.6512    0.5816    0.5707
+ 100    0.4773    0.5712    0.5009    0.4874
+ these are the values compared
+q2 makes the values very very close to k
+With q = 2, rSVD is within ~0.1% of optimal for k <= 10
+With q = 0 it is ~10% worse
+for k = 10 q = 2 the max relative error is only about 0.4%
+
+we then measure the angle between the principal directions found by the random method, using k = 3, q = 2, p = 5 (p=5-10) recommended by Halko paper
+we take the cos of that angle, so 1 is perfect, 0 is terrible
+and we get PC1 1.000000, PC2 0.999990, PC3 0.999519. meanign the principal directions are nearly identical
+
+speed
+these are run on a macbook air, so they will change depending on what computer they are run on
+using median times, k = 10, q = 2, p = 10
+S&P matrix, exact SVD took 203.6 ms, rSVD took 15.7 ms, 13.0x increase in speed
+speed advantage will only grow with matrix size
+
+figures:
+rSVD error vs k: shows how the different values of q differ from the optimal as k changes
+
+rSVD singular values: compares the top 20 singular values from the S&P 500 for the 3 qs
+again just shows q = 2 is very accurate

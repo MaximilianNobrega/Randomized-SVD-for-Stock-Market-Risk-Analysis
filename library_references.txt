@@ -1,0 +1,9 @@
+To download: py -m pip install --upgrade pip
+py -m pip install numpy pandas matplotlib yfinance requests lxml
+
+pandas: https://pandas.pydata.org/docs/reference/index.html
+numpy: https://numpy.org/doc/stable/reference/generated/numpy.log.html
+yfinance: https://ranaroussi.github.io/yfinance/reference/index.html
+request: https://requests.readthedocs.io/en/latest/api/
+time: https://docs.python.org/3/library/time.html
+matlab for plottinghttps://matplotlib.org/stable/api/index
