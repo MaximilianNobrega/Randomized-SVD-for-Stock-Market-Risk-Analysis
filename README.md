@@ -110,5 +110,3 @@ python3 step4.py   # Marchenko–Pastur noise filter + portfolio tests
 - Halko, N., Martinsson, P. G., & Tropp, J. A. (2011). Finding structure with randomness: Probabilistic algorithms for constructing approximate matrix decompositions. *SIAM Review, 53*(2), 217–288.
 - Marchenko, V. A., & Pastur, L. A. (1967). Distribution of eigenvalues for some sets of random matrices. *Mathematics of the USSR-Sbornik, 1*(4), 457–483.
 - Markowitz, H. (1952). Portfolio selection. *The Journal of Finance, 7*(1), 77–91.
-
-AI assistance was used in this project and is disclosed in the report.
