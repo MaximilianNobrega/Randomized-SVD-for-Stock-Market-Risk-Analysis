@@ -6,6 +6,7 @@ A from-scratch implementation of the randomized SVD algorithm (Halko, Martinsson
 
 *APPM 3310 (Matrix Methods) final project, CU Boulder, Fall 2026. Co-authored with Anderson Pribble.*
 
+📄 **[Read the full report (PDF)](APPM_3310_Project.pdf)**
 ---
 
 ## Key Results
