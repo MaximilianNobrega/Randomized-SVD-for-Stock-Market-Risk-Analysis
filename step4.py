@@ -3,11 +3,11 @@ import pandas
 import time
 import matplotlib.pyplot
 
-
+# loads the S&P 500 data and standardizes each stock    
 R = pandas.read_csv("returns_sp500.csv", index_col=0, parse_dates=True)
 X = ((R - R.mean()) / R.std()).values #standardizes each column
 
-T, N = X.shape
+T, N = X.shape #T = days, N = Stocks
 
 print("days T:", T)
 print("stocks N:", N)
@@ -25,7 +25,7 @@ C = X.T @ X / T # correlation matrix of the standard returns (n x n)
 
 eigvals = numpy.linalg.eigvalsh(C)[::-1] # eigenvalues of C
 
-num_real = (eigvals > upper).sum()
+num_real = (eigvals > upper).sum() # counts number of eigenvalues above the MP Upper bound
 
 print("sum of eigenvalues: ", round(eigvals.sum(), 3))
 print("top 5 eigenvalues: ", numpy.round(eigvals[:5], 2))
@@ -37,7 +37,7 @@ unused, eigvecs = numpy.linalg.eigh(C) # eigenvectors of C
 order = numpy.argsort(eigvals)[::-1] 
 eigvecs = eigvecs[:, ::-1]
 
-is_real = eigvals > upper
+is_real = eigvals > upper #True for real factors, false for noise
 
 noise_avg = eigvals[~is_real].mean() # average of all the eigenvalues
 
@@ -63,7 +63,7 @@ print("equal-weight risk (std dev), C_clean: ", round(numpy.sqrt(var_clean), 4))
 
 #Test Train Steps
 
-split = int(0.7 * T)
+split = int(0.7 * T) # day number where the data is divided for a train test split
 X_train = X[:split]
 X_test = X[split:]
 
@@ -73,7 +73,7 @@ T_test = X_test.shape[0]
 C_train = X_train.T @ X_train / T_train # corellation matrix for training data
 C_test = X_test.T @ X_test / T_test # for testing data
 
-q_train = N / T_train
+q_train = N / T_train # recomputed q for smaller training period. 
 
 def clean_matrix(C, q): # Marchenko bound checks
     upper = (1+ numpy.sqrt(q)) ** 2
@@ -83,7 +83,7 @@ def clean_matrix(C, q): # Marchenko bound checks
     is_real = eigvals > upper
     eigvals[~is_real] = eigvals[~is_real].mean()
     C_clean = eigvecs @ numpy.diag(eigvals) @ eigvecs.T
-    return C_clean, is_real.sum()
+    return C_clean, is_real.sum() # cleaned matrix and number of real factors
 
 C_train_clean, num_real_train = clean_matrix(C_train, q_train)
 
@@ -94,9 +94,9 @@ print("trace of C_train:", round(numpy.trace(C_train), 3))
 print("trace of C_train_clean:", round(numpy.trace(C_train_clean), 3))
 
 def min_var_weights(C): # weights that minimize w^T * C * w, scaled so sum = 1
-    ones = numpy.ones(C.shape[0])
+    ones = numpy.ones(C.shape[0]) 
     x = numpy.linalg.solve(C, ones)
-    return x / x.sum()
+    return x / x.sum() # rescale so the weights add to 1
 
 w_raw = min_var_weights(C_train)
 w_clean = min_var_weights(C_train_clean)
@@ -114,7 +114,7 @@ def clean_matrix_svd(X, q):
 
     U, S, Vt = numpy.linalg.svd(X, full_matrices=False)
 
-    eigvals = S ** 2 / n_days
+    eigvals = S ** 2 / n_days 
     eigvecs = Vt.T
 
     is_real = eigvals > upper 
@@ -125,12 +125,12 @@ def clean_matrix_svd(X, q):
 
 C_train_clean_svd, num_real_svd = clean_matrix_svd(X_train, q_train)
 
-difference = numpy.abs(C_train_clean_svd - C_train_clean).max()
+difference = numpy.abs(C_train_clean_svd - C_train_clean).max() # largest gap between the two matrices
 
 print("real factors (SVD): ", num_real_svd)
 print("biggest difference between the two cleaned matrices: ", difference)
 
-rng = numpy.random.default_rng(0)
+rng = numpy.random.default_rng(0) 
 
 def rsvd(A, k, p=10, q=2, rng=rng): #randomized SVD process
     m, n = A.shape #makes it mxn
@@ -164,16 +164,16 @@ def clean_matrix_rsvd(X, q_ratio, k = 30):
     eigvecs = Vt.T
 
     is_real = eigvals > upper
-    eigvals_real = eigvals[is_real]
+    eigvals_real = eigvals[is_real] 
     eigvecs_real = eigvecs[:, is_real]
     k_real = is_real.sum()
 
-    total_variance = numpy.linalg.norm(X) ** 2 / n_days
+    total_variance = numpy.linalg.norm(X) ** 2 / n_days # trace of C
 
     noise_avg = (total_variance - eigvals_real.sum()) / (n_stocks - k_real)
 
     C_real = eigvecs_real @ numpy.diag(eigvals_real) @ eigvecs_real.T
-    projector = eigvecs_real @ eigvecs_real.T
+    projector = eigvecs_real @ eigvecs_real.T # directions the real factors cover
     C_clean = C_real + noise_avg * (numpy.eye(n_stocks) - projector)
 
     return C_clean, k_real
@@ -333,3 +333,62 @@ print()
 print("split   train days   exact (ms)   rSVD (ms)   speedup")
 for frac, cut, t_exact, t_rsvd in timing_rows:
     print(f"{frac:<7} {cut:>10} {t_exact * 1e3:12.1f} {t_rsvd * 1e3:11.1f} {t_exact / t_rsvd:9.1f}x")
+
+    # fake data, same size as the real data, where every number is random noise
+fake = rng.standard_normal((T, N))
+
+# standardize it the same way as the real returns
+fake = (fake - fake.mean(axis=0)) / fake.std(axis=0)
+
+# correlation matrix and eigenvalues of the fake data
+C_fake = fake.T @ fake / T
+fake_eigvals = numpy.linalg.eigvalsh(C_fake)
+
+print("smallest fake eigenvalue:", round(fake_eigvals.min(), 3))
+print("largest fake eigenvalue:", round(fake_eigvals.max(), 3))
+print("fake eigenvalues above the upper bound:", (fake_eigvals > upper).sum())
+
+# two panels side by side, sharing the same y-axis so the heights are comparable
+fig, (ax_left, ax_right) = matplotlib.pyplot.subplots(1, 2, figsize=(11, 4), sharey=True)
+
+bins = numpy.linspace(0, 4, 50)
+
+ax_left.hist(fake_eigvals, bins=bins, density=True, alpha=0.6, color="gray")
+ax_left.set_title("Random noise (same size as the real data)")
+ax_left.text(3.9, 1.6, f"{(fake_eigvals > upper).sum()} eigenvalues above the bound",
+             ha="right", fontsize=10)
+
+ax_right.hist(eigvals, bins=bins, density=True, alpha=0.6, color="steelblue")
+ax_right.set_title("Real S&P 500 returns")
+ax_right.text(3.9, 1.6, f"{num_real} eigenvalues above the bound",
+              ha="right", fontsize=10)
+
+# things both panels share
+for ax in (ax_left, ax_right):
+    ax.axvspan(lower, upper, color="red", alpha=0.08)
+    ax.plot(x, density, "r-", linewidth=2)
+    ax.axvline(upper, color="k", linestyle="--")
+    ax.set_xlim(0, 4)
+    ax.set_xlabel("Eigenvalue")
+
+ax_left.set_ylabel("Density")
+
+# one legend, built from stand-in lines
+ax_right.plot([], [], "r-", linewidth=2, label="Marchenko-Pastur prediction")
+ax_right.plot([], [], "k--", label="Upper bound")
+ax_right.legend(loc="upper right", bbox_to_anchor=(1, 0.98), fontsize=9)
+
+fig.tight_layout()
+fig.savefig("fig_mp_noise_check.png", dpi=200)
+matplotlib.pyplot.show()
+
+# k = 30 on the 70% training matrix
+t_exact_a = time_it(lambda: numpy.linalg.svd(X_train, full_matrices=False), 5)
+t_rsvd_a = time_it(lambda: rsvd(X_train, 30), 10)
+
+# k = 10 on the full matrix (the setting in your timing section)
+t_exact_b = time_it(lambda: numpy.linalg.svd(X, full_matrices=False), 5)
+t_rsvd_b = time_it(lambda: rsvd(X, 10), 10)
+
+print("k=30, training matrix:", round(t_exact_a / t_rsvd_a, 1), "x faster")
+print("k=10, full matrix:", round(t_exact_b / t_rsvd_b, 1), "x faster")
